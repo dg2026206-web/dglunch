@@ -1,8 +1,9 @@
 # main.py
-# 두근두근 급식실 - 스트림릿 앱 (겨울 크리스마스 픽셀 학교 버전)
+# 두근두근 급식실 - 스트림릿 앱 (겨울 크리스마스 픽셀 학교 버전 2)
 # 실행 방법(내 컴퓨터): streamlit run main.py
 
 import base64
+import math
 import random
 
 import streamlit as st
@@ -25,13 +26,44 @@ menu_images = {
     "배추김치": "https://greatsong.github.io/screens/meal/d/5c64fa15e3.webp",
 }
 
+# ------------------------------------------------------------
+# 3. 4등부터 보여 줄 응원 문구 (등수마다 다르게!)
+#    {name} 자리에는 메뉴 이름이 들어가요.
+# ------------------------------------------------------------
+CHEERS = [
+    "{name}, 아직 포기하긴 일러요! 다음엔 더 맛있게 분발하세요~! 💪",
+    "조금만 더 힘내요! 정성 한 스푼, 소금 한 꼬집만 더 넣어 보세요 🧂",
+    "{name}, 시상대가 코앞이에요! 다음 급식 땐 반전을 기대할게요 🔥",
+    "학생들 입맛을 사로잡을 비밀 레시피가 필요해요 📖",
+    "괜찮아요, 겨울밤은 길어요. 더 맛있게 돌아오세요 ❄️",
+]
+LAST_CHEER = "{name}, 꼴찌라니... 눈물이 나요 😭 다음엔 정말 더 맛있게 분발하세요~!!"
+
 
 # ------------------------------------------------------------
-# 3. 픽셀 그림 만들기 도구들
+# 4. 픽셀 그림 도구들
+#    작은 사각형(rect)을 쌓아서 그림을 만들어요.
 # ------------------------------------------------------------
-def rect(x, y, w, h, color):
-    """SVG 사각형 한 개를 글자로 만들어 주는 함수 (픽셀 한 덩어리)"""
-    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{color}"/>'
+def rect(x, y, w, h, color, opacity=None):
+    """SVG 사각형 한 개(픽셀 한 덩어리)를 글자로 만들어 줍니다."""
+    extra = f' opacity="{opacity}"' if opacity else ""
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{color}"{extra}/>'
+
+
+def circle(cx, cy, r, color, opacity=None):
+    """픽셀 느낌의 동그라미: 한 줄씩 사각형을 쌓아서 만들어요."""
+    parts = []
+    for dy in range(-r, r + 1):
+        half = int(math.sqrt(r * r - dy * dy))
+        parts.append(rect(cx - half, cy + dy, 2 * half + 1, 1, color, opacity))
+    return "".join(parts)
+
+
+def tri(cx, top, h, color, step=1):
+    """픽셀 삼각형(산, 지붕): 아래로 갈수록 넓어져요."""
+    return "".join(
+        rect(cx - i * step, top + i, 2 * i * step + 1, 1, color) for i in range(h)
+    )
 
 
 def to_data_uri(svg_text):
@@ -40,117 +72,243 @@ def to_data_uri(svg_text):
     return f"data:image/svg+xml;base64,{encoded}"
 
 
-def pixel_tree(cx, top):
-    """크리스마스 트리를 픽셀로 그립니다. (cx: 가운데 x좌표, top: 맨 위 y좌표)"""
-    parts = []
-    # 트리 잎: 줄이 내려갈수록 점점 넓어져요.
-    for i in range(8):
-        w = 2 * i + 3
-        color = "#1f7a3a" if i % 2 == 0 else "#2a9d4b"
-        parts.append(rect(cx - w // 2, top + i * 2, w, 2, color))
-    # 나무 기둥
-    parts.append(rect(cx - 1, top + 16, 3, 4, "#6b3b2a"))
+def pine(cx, base, n, rng):
+    """눈 쌓인 크리스마스 트리 (cx: 가운데 x, base: 바닥 y, n: 층 수)"""
+    p = []
+    trunk_h = 5
+    top = base - trunk_h - n * 4 - 1
+    colors = ["#ff4d4d", "#ffd84d", "#4da6ff", "#ff8cf0", "#ffffff"]
+    for i in range(n):
+        w = 4 * i + 5
+        x = cx - w // 2
+        y = top + i * 4
+        p.append(rect(x, y, w, 5, "#1c6b35"))             # 잎 본체
+        p.append(rect(x, y + 3, w, 2, "#14502a"))         # 아래쪽 그림자
+        p.append(rect(x + 1, y, w - 2, 1, "#ffffff"))     # 잎 위에 쌓인 눈
+        p.append(rect(x, y + 4, 2, 1, "#ffffff"))         # 가장자리 눈
+        p.append(rect(x + w - 2, y + 4, 2, 1, "#ffffff"))
+        # 장식 전구
+        for _ in range(1 + i // 2):
+            ox = rng.randint(x + 1, x + w - 3)
+            p.append(rect(ox, y + rng.randint(1, 3), 2, 2, rng.choice(colors)))
+    p.append(rect(cx - 1, top + n * 4 + 1, 3, trunk_h, "#5a3422"))  # 기둥
     # 꼭대기 별
-    parts.append(rect(cx - 1, top - 3, 3, 3, "#ffd84d"))
-    # 반짝이는 전구
-    lights = [(0, 4, "#ff4d4d"), (-3, 8, "#ffd84d"), (3, 9, "#4da6ff"),
-              (-1, 12, "#ff4d4d"), (-5, 14, "#4da6ff"), (4, 14, "#ffd84d")]
-    for dx, dy, c in lights:
-        parts.append(rect(cx + dx, top + dy, 1, 1, c))
-    # 눈 쌓인 느낌
-    parts.append(rect(cx - 1, top + 1, 2, 1, "#ffffff"))
-    return "".join(parts)
+    p.append(rect(cx - 2, top - 3, 5, 1, "#ffd84d"))
+    p.append(rect(cx - 1, top - 4, 3, 3, "#ffe680"))
+    p.append(rect(cx, top - 6, 1, 6, "#ffd84d"))
+    return "".join(p)
+
+
+def gift(x, y, w, h, color, ribbon):
+    """선물 상자 (리본과 매듭 포함)"""
+    return (
+        rect(x, y, w, h, color)
+        + rect(x, y, w, 1, "#ffffff", 0.35)
+        + rect(x + w // 2 - 1, y, 2, h, ribbon)
+        + rect(x, y + h // 2 - 1, w, 2, ribbon)
+        + rect(x + w // 2 - 3, y - 2, 3, 2, ribbon)
+        + rect(x + w // 2, y - 2, 3, 2, ribbon)
+    )
+
+
+def lamp(x, base):
+    """따뜻한 불빛이 나오는 가로등"""
+    return (
+        circle(x + 1, base - 34, 11, "#ffe680", 0.18)
+        + rect(x, base - 28, 2, 28, "#2b2b3a")
+        + rect(x - 1, base - 31, 4, 3, "#2b2b3a")
+        + rect(x - 2, base - 37, 6, 6, "#fff3b0")
+        + rect(x - 3, base - 38, 8, 1, "#2b2b3a")
+        + rect(x - 3, base - 39, 8, 1, "#ffffff")
+    )
 
 
 def make_school_svg():
-    """겨울 밤 크리스마스 학교 풍경을 픽셀 SVG로 만듭니다."""
+    """겨울 밤 크리스마스 학교 풍경 (320 x 180 픽셀)"""
+    rng = random.Random(11)
     p = []
-    # 밤하늘 (색이 다른 띠를 쌓아서 그라데이션 느낌)
-    for y, h, c in [(0, 20, "#0b1d4d"), (20, 20, "#14306b"),
-                    (40, 20, "#1f4a8a"), (60, 15, "#3a6ea5")]:
-        p.append(rect(0, y, 160, h, c))
-    # 별
-    for x, y in [(10, 6), (30, 14), (55, 5), (75, 12), (100, 7),
-                 (120, 16), (145, 8), (150, 25), (20, 30), (90, 24)]:
-        p.append(rect(x, y, 1, 1, "#ffffff"))
-    # 달
-    p.append(rect(128, 10, 8, 8, "#fff3b0"))
-    p.append(rect(126, 12, 12, 4, "#fff3b0"))
-    p.append(rect(130, 10, 3, 3, "#ffe680"))
-    # 땅 (눈 쌓인 운동장)
-    p.append(rect(0, 72, 160, 18, "#f4f8ff"))
-    p.append(rect(0, 80, 160, 10, "#dfe9f5"))
 
-    # ----- 학교 건물 -----
-    p.append(rect(35, 42, 90, 30, "#b5533c"))      # 벽돌 벽
-    p.append(rect(30, 36, 100, 6, "#6b3b2a"))      # 지붕
-    p.append(rect(30, 34, 100, 2, "#ffffff"))      # 지붕 위 눈
-    p.append(rect(68, 26, 24, 16, "#b5533c"))      # 가운데 탑
-    p.append(rect(66, 22, 28, 4, "#6b3b2a"))       # 탑 지붕
-    p.append(rect(66, 20, 28, 2, "#ffffff"))       # 탑 지붕 눈
-    p.append(rect(77, 28, 6, 6, "#fff3b0"))        # 시계
-    p.append(rect(79, 29, 1, 3, "#333333"))
-    p.append(rect(79, 31, 2, 1, "#333333"))
-    # 창문 (불 켜진 노란 창)
-    for x in [40, 52, 98, 110]:
-        for y in [46, 58]:
-            p.append(rect(x, y, 8, 6, "#ffe27a"))
-            p.append(rect(x + 3, y, 1, 6, "#b5533c"))
-            p.append(rect(x, y + 2, 8, 1, "#b5533c"))
-            p.append(rect(x, y - 1, 8, 1, "#ffffff"))  # 창틀 눈
-    # 현관문과 계단
-    p.append(rect(74, 58, 12, 14, "#5a3422"))
-    p.append(rect(80, 58, 1, 14, "#3b2114"))
-    p.append(rect(72, 72, 16, 2, "#ffffff"))
-    # 문 위 크리스마스 리스(화환)
-    p.append(rect(78, 52, 4, 4, "#2a9d4b"))
-    p.append(rect(79, 53, 2, 2, "#b5533c"))
-    p.append(rect(79, 55, 2, 1, "#ff4d4d"))
+    # ----- 밤하늘 (띠를 12겹 쌓아서 부드러운 그라데이션) -----
+    sky = ["#070f2e", "#0b1840", "#0f2150", "#142a60", "#193370", "#1f3d80",
+           "#274a90", "#2f559b", "#3a64a8", "#4673b3", "#5483bd", "#6393c6"]
+    for i, c in enumerate(sky):
+        p.append(rect(0, i * 10, 320, 10, c))
 
-    # ----- 크리스마스 트리 두 그루 -----
-    p.append(pixel_tree(16, 50))
-    p.append(pixel_tree(148, 50))
+    # ----- 별 (작은 점 + 반짝이는 십자 별) -----
+    for _ in range(55):
+        p.append(rect(rng.randint(0, 319), rng.randint(0, 80), 1, 1, "#ffffff"))
+    for x, y in [(30, 12), (90, 30), (200, 10), (240, 40), (130, 8), (300, 55)]:
+        p.append(rect(x - 1, y, 3, 1, "#fff6c8"))
+        p.append(rect(x, y - 1, 1, 3, "#fff6c8"))
 
-    # ----- 눈사람 -----
-    p.append(rect(130, 62, 9, 10, "#ffffff"))      # 몸
-    p.append(rect(131, 55, 7, 7, "#ffffff"))       # 머리
-    p.append(rect(132, 57, 1, 1, "#222222"))       # 눈
-    p.append(rect(136, 57, 1, 1, "#222222"))
-    p.append(rect(134, 59, 3, 1, "#ff8c1a"))       # 당근 코
-    p.append(rect(131, 52, 7, 3, "#222222"))       # 모자
-    p.append(rect(130, 54, 9, 1, "#222222"))
-    p.append(rect(131, 61, 7, 1, "#d62828"))       # 목도리
-    p.append(rect(134, 64, 1, 1, "#222222"))       # 단추
-    p.append(rect(134, 67, 1, 1, "#222222"))
+    # ----- 달 (크레이터 포함) -----
+    p.append(circle(265, 24, 14, "#fff3b0", 0.25))   # 달빛 번짐
+    p.append(circle(265, 24, 10, "#fff3b0"))
+    p.append(circle(268, 27, 8, "#ffe680", 0.55))     # 그림자 쪽
+    for dx, dy, r in [(-4, -3, 2), (3, -5, 1), (-2, 4, 1)]:
+        p.append(circle(265 + dx, 24 + dy, r, "#e8cf7a"))
 
-    svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" '
+    # ----- 멀리 보이는 눈 덮인 산 -----
+    for cx, top, h in [(40, 76, 42), (150, 86, 32), (270, 70, 48), (215, 92, 26)]:
+        p.append(tri(cx, top, h, "#4b6a9b", 2))
+        p.append(tri(cx, top, h // 3 + 2, "#e8f1ff", 2))
+        p.append(tri(cx + 6, top + 6, h // 2, "#3d5a8a", 2) if False else "")
+
+    # ----- 눈 쌓인 땅 -----
+    p.append(rect(0, 118, 320, 62, "#eef4fc"))
+    p.append(rect(0, 132, 320, 48, "#e1ebf7"))
+    p.append(rect(0, 150, 320, 30, "#d3e1f2"))
+    for _ in range(90):  # 눈 반짝이
+        p.append(rect(rng.randint(0, 319), rng.randint(120, 178), 1, 1, "#ffffff"))
+    # 학교 입구로 이어지는 길
+    for y in range(138, 180):
+        w = 30 + (y - 138) * 2
+        p.append(rect(160 - w // 2, y, w, 1, "#f8fbff"))
+
+    # ----- 학교 본관: 벽돌 벽 -----
+    p.append(rect(70, 76, 180, 58, "#a64b36"))
+    for row, y in enumerate(range(76, 134, 4)):
+        p.append(rect(70, y + 3, 180, 1, "#8c3d2b"))            # 가로 줄눈
+        start = 70 + (4 if row % 2 else 0)
+        for x in range(start, 250, 8):
+            p.append(rect(x, y, 1, 3, "#8c3d2b"))               # 세로 줄눈
+    p.append(rect(70, 130, 180, 4, "#7b7f8c"))                  # 건물 아래 돌 기단
+    p.append(rect(70, 130, 180, 1, "#a3a8b5"))
+
+    # ----- 지붕 + 눈 + 고드름 + 크리스마스 전구 -----
+    p.append(rect(64, 66, 192, 10, "#4a2a22"))
+    p.append(rect(64, 76, 192, 1, "#2e1a15"))
+    p.append(rect(62, 62, 196, 4, "#ffffff"))
+    p.append(rect(66, 60, 188, 2, "#f0f6ff"))
+    for x in range(64, 256, 6):
+        p.append(rect(x, 66, 4, 1, "#e8f1ff"))
+        p.append(rect(x + 1, 77, 1, 3 + (x // 6) % 3, "#bfe3ff"))   # 고드름
+    bulbs = ["#ff4d4d", "#ffd84d", "#4da6ff", "#5be37d"]
+    for i, x in enumerate(range(68, 252, 6)):
+        p.append(rect(x, 70, 2, 2, bulbs[i % 4]))                   # 전구
+        p.append(rect(x - 1, 69, 4, 4, bulbs[i % 4], 0.25))         # 전구 빛
+
+    # ----- 가운데 시계탑 -----
+    p.append(rect(138, 40, 44, 22, "#a64b36"))
+    for y in range(40, 62, 4):
+        p.append(rect(138, y + 3, 44, 1, "#8c3d2b"))
+    p.append(tri(160, 18, 22, "#4a2a22", 2))
+    p.append(tri(160, 18, 6, "#ffffff", 2))
+    p.append(rect(160, 6, 1, 13, "#cccccc"))                        # 깃대
+    p.append(rect(161, 6, 9, 5, "#d62828"))                         # 깃발
+    p.append(rect(161, 9, 9, 1, "#a31c1c"))
+    p.append(circle(160, 49, 9, "#4a2a22"))                         # 시계 테두리
+    p.append(circle(160, 49, 8, "#fff3d0"))
+    p.append(rect(160, 43, 1, 7, "#2b2b3a"))                        # 시곗바늘
+    p.append(rect(160, 49, 5, 1, "#2b2b3a"))
+    for dx, dy in [(0, -6), (6, 0), (0, 6), (-6, 0)]:
+        p.append(rect(160 + dx, 49 + dy, 1, 1, "#2b2b3a"))          # 시각 표시
+
+    # ----- 창문 (2층, 양쪽 3개씩) -----
+    for wx in [80, 98, 116, 196, 214, 232]:
+        for wy, glass in [(84, "#ffd86b"), (106, "#ffb347")]:
+            p.append(rect(wx - 1, wy - 1, 14, 16, "#efe6d2"))       # 창틀
+            p.append(rect(wx, wy, 12, 14, glass))                   # 유리
+            p.append(rect(wx, wy, 12, 3, "#fff2b8"))                # 불빛 반짝
+            p.append(rect(wx + 5, wy, 2, 14, "#efe6d2"))            # 세로 창살
+            p.append(rect(wx, wy + 6, 12, 2, "#efe6d2"))            # 가로 창살
+            p.append(rect(wx - 2, wy + 14, 16, 2, "#ffffff"))       # 창턱 눈
+            p.append(rect(wx - 1, wy - 2, 14, 1, "#ffffff"))        # 창 위 눈
+
+    # ----- 현관 (지붕, 문, 리스, 계단) -----
+    p.append(rect(140, 94, 40, 5, "#4a2a22"))
+    p.append(rect(138, 91, 44, 3, "#ffffff"))
+    for x in range(140, 180, 5):
+        p.append(rect(x, 99, 1, 3, "#bfe3ff"))
+    p.append(rect(144, 99, 4, 35, "#efe6d2"))                       # 기둥
+    p.append(rect(172, 99, 4, 35, "#efe6d2"))
+    p.append(rect(148, 102, 24, 32, "#5a3422"))                     # 문
+    p.append(rect(159, 102, 2, 32, "#3b2114"))
+    p.append(rect(150, 105, 8, 10, "#ffd86b"))                      # 문 유리
+    p.append(rect(162, 105, 8, 10, "#ffd86b"))
+    p.append(circle(160, 119, 5, "#1c6b35"))                        # 크리스마스 리스
+    p.append(circle(160, 119, 2, "#5a3422"))
+    p.append(rect(158, 114, 4, 2, "#ff4d4d"))                       # 리본
+    p.append(rect(156, 118, 1, 1, "#ff4d4d"))
+    p.append(rect(164, 120, 1, 1, "#ffd84d"))
+    for i, y in enumerate(range(134, 140, 2)):                      # 계단
+        p.append(rect(142 - i * 2, y, 36 + i * 4, 2, "#f4f8ff" if i % 2 == 0 else "#c9d5e6"))
+
+    # ----- 나무와 가로등, 눈사람, 선물 -----
+    p.append(pine(30, 142, 7, rng))
+    p.append(pine(54, 138, 5, rng))
+    p.append(pine(290, 142, 7, rng))
+    p.append(pine(266, 138, 5, rng))
+    p.append(lamp(120, 146))
+    p.append(lamp(198, 146))
+
+    # 눈사람 (몸, 머리, 모자, 목도리, 팔)
+    sx, sy = 96, 150
+    p.append(rect(sx - 14, sy - 14, 8, 1, "#5a3422"))               # 왼팔
+    p.append(rect(sx + 7, sy - 20, 9, 1, "#5a3422"))                # 오른팔
+    p.append(rect(sx + 14, sy - 23, 1, 4, "#5a3422"))
+    p.append(circle(sx, sy - 9, 10, "#ffffff"))
+    p.append(circle(sx, sy - 9, 10, "#cfe0f5", 0.0) if False else "")
+    p.append(circle(sx, sy - 24, 8, "#ffffff"))
+    p.append(circle(sx, sy - 37, 6, "#ffffff"))
+    p.append(rect(sx - 4, sy - 28, 8, 1, "#d62828"))                # 목도리
+    p.append(rect(sx - 4, sy - 28, 2, 6, "#d62828"))
+    p.append(rect(sx - 2, sy - 40, 1, 1, "#222222"))                # 눈
+    p.append(rect(sx + 2, sy - 40, 1, 1, "#222222"))
+    p.append(rect(sx, sy - 38, 4, 1, "#ff8c1a"))                    # 당근 코
+    p.append(rect(sx - 3, sy - 35, 1, 1, "#222222"))                # 웃는 입
+    p.append(rect(sx - 1, sy - 34, 3, 1, "#222222"))
+    p.append(rect(sx + 3, sy - 35, 1, 1, "#222222"))
+    p.append(rect(sx - 5, sy - 46, 10, 6, "#222222"))               # 모자
+    p.append(rect(sx - 7, sy - 41, 14, 2, "#222222"))
+    p.append(rect(sx - 5, sy - 42, 10, 1, "#d62828"))
+    for by in [-14, -9, -4]:                                        # 단추
+        p.append(rect(sx, sy + by, 2, 2, "#222222"))
+
+    # 선물 상자들
+    p.append(gift(40, 140, 12, 9, "#d62828", "#ffd84d"))
+    p.append(gift(55, 143, 9, 7, "#2a7de1", "#ffffff"))
+    p.append(gift(70, 142, 10, 8, "#5be37d", "#d62828"))
+    p.append(gift(254, 141, 12, 9, "#9b59b6", "#ffd84d"))
+    p.append(gift(270, 143, 9, 7, "#ffd84d", "#d62828"))
+    p.append(gift(283, 141, 11, 9, "#d62828", "#ffffff"))
+
+    # ----- 맨 앞 눈 더미 -----
+    for x in range(0, 320, 16):
+        p.append(rect(x, 170 + (x // 16 % 3) * 2, 16, 12, "#ffffff"))
+        p.append(rect(x, 176 + (x // 16 % 2) * 2, 16, 6, "#e9f1fb"))
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" '
         'preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">'
-        + "".join(p) + "</svg>"
+        + "".join(p)
+        + "</svg>"
     )
-    return svg
 
 
-def make_crown_uri(main_color, dark_color):
-    """픽셀 왕관 그림을 만듭니다. (main_color: 밝은 색, dark_color: 어두운 색)"""
+def make_crown_uri(colors):
+    """사실감 있는 픽셀 왕관 (윤곽선 + 밝은 면 + 그림자 + 보석)
+    글자 하나가 픽셀 한 칸이에요.
+      o: 윤곽선, h: 하이라이트, m: 기본 색, s: 그림자, j: 보석, .: 빈 칸
+    """
     pattern = [
-        "x....x....x",
-        "xx..xxx..xx",
-        "xxxxxxxxxxx",
-        "xxxxxxxxxxx",
-        "ddddddddddd",
+        "ooo....ooo....ooo",
+        "ohm....ohm....ohm",
+        "omo...oomoo...omo",
+        "omsoo.omhmo.oosmo",
+        "ohhmmmmmmmmmmmmso",
+        "ohmjmmmmjmmmmjmso",
+        "ohmmmmmmmmmmmmsso",
+        "osssssssssssssssso"[:16] + "o",
+        "ooooooooooooooooo",
     ]
     parts = []
-    for row_index, row in enumerate(pattern):
-        for col_index, ch in enumerate(row):
-            if ch == "x":
-                parts.append(rect(col_index, row_index, 1, 1, main_color))
-            elif ch == "d":
-                parts.append(rect(col_index, row_index, 1, 1, dark_color))
-    # 가운데 보석
-    parts.append(rect(5, 3, 1, 1, "#ff4d6d"))
+    for y, row in enumerate(pattern):
+        for x, ch in enumerate(row):
+            if ch in colors:
+                parts.append(rect(x, y, 1, 1, colors[ch]))
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 11 5" '
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 9" '
         'shape-rendering="crispEdges">' + "".join(parts) + "</svg>"
     )
     return to_data_uri(svg)
@@ -158,28 +316,31 @@ def make_crown_uri(main_color, dark_color):
 
 # 금색, 은색, 동색 왕관 (1등, 2등, 3등)
 CROWNS = {
-    1: make_crown_uri("#ffd700", "#b8860b"),
-    2: make_crown_uri("#e0e0e0", "#8a8a8a"),
-    3: make_crown_uri("#cd7f32", "#7a4a1a"),
+    1: make_crown_uri({"o": "#5c3a00", "h": "#fff3a0", "m": "#ffd700",
+                       "s": "#c99700", "j": "#e0203c"}),
+    2: make_crown_uri({"o": "#2f3440", "h": "#ffffff", "m": "#cfd6e0",
+                       "s": "#8b94a3", "j": "#3b82f6"}),
+    3: make_crown_uri({"o": "#3b1f0b", "h": "#f0b07a", "m": "#cd7f32",
+                       "s": "#8a5222", "j": "#2ecc71"}),
 }
 
 # ------------------------------------------------------------
-# 4. 눈 내리는 효과 만들기 (작은 네모 눈송이를 여러 개 떨어뜨려요)
+# 5. 눈 내리는 효과 (작은 네모 눈송이를 떨어뜨려요)
 # ------------------------------------------------------------
-rng = random.Random(7)  # 매번 같은 눈 모양이 나오도록 씨앗 값 고정
+snow_rng = random.Random(7)
 snow_html = ""
-for _ in range(60):
-    left = rng.randint(0, 100)            # 가로 위치(%)
-    size = rng.choice([4, 6, 8])          # 눈송이 크기(px)
-    duration = rng.randint(6, 14)         # 떨어지는 시간(초)
-    delay = rng.randint(-14, 0)           # 시작 시간을 제각각으로
+for _ in range(70):
+    left = snow_rng.randint(0, 100)
+    size = snow_rng.choice([4, 6, 8])
+    duration = snow_rng.randint(6, 14)
+    delay = snow_rng.randint(-14, 0)
     snow_html += (
         f'<div class="snow" style="left:{left}%;width:{size}px;height:{size}px;'
         f'animation-duration:{duration}s;animation-delay:{delay}s;"></div>'
     )
 
 # ------------------------------------------------------------
-# 5. 전체 모양(CSS) 적용: 배경, 글꼴, 눈, 시상대
+# 6. 전체 모양(CSS): 배경, 글꼴, 눈, 시상대
 # ------------------------------------------------------------
 school_uri = to_data_uri(make_school_svg())
 
@@ -188,12 +349,10 @@ st.markdown(
 <style>
 @import url('https://cdn.jsdelivr.net/gh/quiple/galmuri@latest/dist/galmuri.css');
 
-/* 전체 글꼴: 픽셀 느낌 한글 글꼴 (불러오지 못하면 기본 글꼴 사용) */
 html, body, .stApp, .stApp * {{
     font-family: 'Galmuri11', 'Galmuri9', sans-serif;
 }}
 
-/* 배경: 픽셀 학교 그림을 화면 전체에 고정 */
 .stApp {{
     background-image: url("{school_uri}");
     background-size: cover;
@@ -203,7 +362,6 @@ html, body, .stApp, .stApp * {{
 }}
 header[data-testid="stHeader"] {{ background: transparent; }}
 
-/* 글이 잘 보이도록 가운데 내용 영역은 반투명 흰색 */
 .block-container {{
     background: rgba(255, 255, 255, 0.88);
     border-radius: 16px;
@@ -218,7 +376,6 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 }}
 .block-container img {{ image-rendering: auto; }}
 
-/* 눈송이 */
 .snow {{
     position: fixed;
     top: -10px;
@@ -236,7 +393,6 @@ header[data-testid="stHeader"] {{ background: transparent; }}
     100% {{ transform: translate(-10px, 105vh); }}
 }}
 
-/* 시상대 */
 .podium {{
     display: flex;
     justify-content: center;
@@ -250,6 +406,13 @@ header[data-testid="stHeader"] {{ background: transparent; }}
     align-items: center;
     width: 31%;
     text-align: center;
+}}
+.podium-col img.crown {{
+    width: 64px;
+    margin-bottom: -6px;
+    z-index: 2;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
 }}
 .podium-col img.food {{
     width: 90%;
@@ -267,119 +430,4 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .podium-block {{
     width: 100%;
     border-radius: 6px 6px 0 0;
-    border: 3px solid rgba(0,0,0,0.35);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    font-weight: bold;
-}}
-.gold   {{ background: linear-gradient(#ffe66d, #e0b400); height: 120px; }}
-.silver {{ background: linear-gradient(#f2f2f2, #b5b5b5); height: 90px; }}
-.bronze {{ background: linear-gradient(#e29a5a, #a8642a); height: 65px; }}
-.podium-block .rank {{ font-size: 1.3rem; }}
-
-/* 4등 이후 순위 카드 */
-.rank-card {{
-    background: #f3f6ff;
-    border: 2px solid #9db4e0;
-    border-radius: 8px;
-    padding: 8px 12px;
-    margin-bottom: 6px;
-}}
-.rank-card .cheer {{ font-size: 0.85rem; color: #555555; }}
-</style>
-<div>{snow_html}</div>
-""",
-    unsafe_allow_html=True,
-)
-
-# ------------------------------------------------------------
-# 6. 제목
-# ------------------------------------------------------------
-st.title("🎄 두근두근 급식실 ❄️")
-st.subheader("12월 3일(목) 점심 메뉴")
-
-# ------------------------------------------------------------
-# 7. 하트 수 저장하기
-# session_state는 화면이 새로고침되어도 값을 기억해 주는 저장 공간이에요.
-# ------------------------------------------------------------
-if "hearts" not in st.session_state:
-    st.session_state["hearts"] = {menu: 0 for menu in menu_images}
-
-
-def add_heart(menu_name):
-    """버튼을 누르면 해당 메뉴의 하트 수를 1 올립니다."""
-    st.session_state["hearts"][menu_name] += 1
-
-
-# ------------------------------------------------------------
-# 8. 하트 순위 계산하기
-# 하트가 많은 순서대로 정렬합니다. (하트 수가 같으면 원래 메뉴 순서 유지)
-# ------------------------------------------------------------
-ranking = sorted(st.session_state["hearts"].items(), key=lambda item: -item[1])
-total_hearts = sum(st.session_state["hearts"].values())
-
-# ------------------------------------------------------------
-# 9. 시상대 (1~3등)
-# 시상대는 보기 좋게 2등 - 1등 - 3등 순서로 배치합니다.
-# ------------------------------------------------------------
-st.markdown("### 🏆 하트 순위 시상대")
-
-if total_hearts == 0:
-    st.caption("아직 하트가 없어요. 아래에서 마음에 드는 메뉴에 하트를 눌러 주세요!")
-
-podium_style = {1: "gold", 2: "silver", 3: "bronze"}
-podium_html = '<div class="podium">'
-for place in [2, 1, 3]:
-    name, hearts = ranking[place - 1]
-    podium_html += (
-        '<div class="podium-col">'
-        f'<img src="{CROWNS[place]}" style="width:50px;image-rendering:pixelated;">'
-        f'<img class="food" src="{menu_images[name]}">'
-        f'<div class="podium-name">{name}</div>'
-        f'<div class="podium-block {podium_style[place]}">'
-        f'<span class="rank">{place}등</span>'
-        f'<span>❤️ {hearts}</span>'
-        '</div></div>'
-    )
-podium_html += "</div>"
-st.markdown(podium_html, unsafe_allow_html=True)
-
-# ------------------------------------------------------------
-# 10. 4등부터 나머지 순위 (왕관 없이 표시 + 응원 문구)
-# ------------------------------------------------------------
-st.markdown("### 📋 나머지 순위")
-for rank_number, (name, hearts) in enumerate(ranking[3:], start=4):
-    st.markdown(
-        '<div class="rank-card">'
-        f'<b>{rank_number}등</b> · {name} · ❤️ {hearts}<br>'
-        '<span class="cheer">다음엔 더 맛있게 분발하세요~!</span>'
-        '</div>',
-        unsafe_allow_html=True,
-    )
-
-st.divider()
-
-# ------------------------------------------------------------
-# 11. 메뉴 목록과 하트 버튼 (그림 / 이름 / 하트 버튼)
-# ------------------------------------------------------------
-st.markdown("### 💌 마음에 드는 메뉴에 하트를 눌러 주세요")
-
-for menu, image_url in menu_images.items():
-    col_img, col_name, col_btn = st.columns([2, 3, 2], vertical_alignment="center")
-
-    with col_img:
-        st.image(image_url, use_container_width=True)
-
-    with col_name:
-        st.write(f"**{menu}**")
-
-    with col_btn:
-        count = st.session_state["hearts"][menu]
-        st.button(
-            f"❤️ {count}",
-            key=f"heart_{menu}",      # 버튼마다 서로 다른 이름표(key)
-            on_click=add_heart,       # 누르면 add_heart 함수 실행
-            args=(menu,),             # 함수에 메뉴 이름 전달
-        )
+    border: 3px solid r
