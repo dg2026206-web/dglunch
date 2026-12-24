@@ -3,28 +3,52 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>두근두근 급식실 ❄️</title>
+  <title>두근두근 급식실 · 눈사람 대회</title>
   <style>
-    html { background: linear-gradient(#0b1d3a, #35618f) fixed; min-height: 100%; }
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 24px auto; padding: 0 16px; color: #fff; }
-    h1, #info { text-align: center; }
-    .card { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 12px; border-radius: 16px;
-            background: rgba(255,255,255,0.92); color: #17324f; box-shadow: 0 4px 0 #bcd8f0; }
-    .card.top { border: 3px solid #ffd54a; }
-    .snowman { font-size: 36px; width: 56px; text-align: center; }
-    .middle { flex: 1; }
-    .bar { height: 10px; margin-top: 6px; border-radius: 5px; background: #dbe9f6; overflow: hidden; }
-    .fill { height: 100%; background: linear-gradient(90deg, #8fd0ff, #3b82d6); }
-    button { font-size: 15px; padding: 8px 12px; border-radius: 20px; border: 0; background: #2f6fb5; color: #fff; cursor: pointer; }
-    .jump { animation: jump 0.6s; }
-    @keyframes jump { 50% { transform: translateY(-14px) rotate(12deg) scale(1.3); } }
-    .flake { position: fixed; top: -20px; pointer-events: none; color: #fff; opacity: 0.8; animation: fall linear infinite; }
-    @keyframes fall { to { transform: translate(40px, 105vh) rotate(360deg); } }
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: linear-gradient(#050b24, #173a6b 60%, #4d7fb0) fixed; }
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 140px; color: #fff; }
+    canvas { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    .moon { position: fixed; top: 30px; right: 8vw; width: 70px; height: 70px; border-radius: 50%; z-index: -1;
+            background: #fff6cf; box-shadow: 0 0 40px 12px rgba(255,240,180,0.45); }
+    .hill { position: fixed; bottom: -130px; width: 90vw; height: 230px; border-radius: 50%; z-index: -1; background: #dcecfb; }
+    .hill.left { left: -25vw; }
+    .hill.right { right: -25vw; background: #f4faff; }
+    h1 { text-align: center; margin-bottom: 4px; font-size: 30px; text-shadow: 0 0 16px #8fd0ff; }
+    #info { text-align: center; color: #cfe6ff; }
+    #board { text-align: center; padding: 14px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.3);
+             background: rgba(255,255,255,0.12); backdrop-filter: blur(8px); font-weight: bold; }
+    #board:empty { display: none; }
+    .card { display: flex; align-items: center; gap: 12px; margin: 14px 0; padding: 12px 14px; border-radius: 20px;
+            color: #17324f; background: linear-gradient(135deg, #fff, #dcefff);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3); transition: transform 0.2s; }
+    .card:hover { transform: translateY(-3px); }
+    .card.top { background: linear-gradient(135deg, #fffbe6, #ffe9a3); box-shadow: 0 0 22px #ffd54a; }
+    .snowman { width: 72px; height: 90px; flex-shrink: 0; }
+    .middle { flex: 1; min-width: 0; }
+    .name { font-weight: bold; }
+    .level { font-size: 12px; color: #52789c; margin: 4px 0; }
+    .bar { height: 10px; border-radius: 5px; background: #c6dcf0; overflow: hidden; }
+    .fill { height: 100%; border-radius: 5px; background: linear-gradient(90deg, #8fe3ff, #3b6fd6); }
+    button { flex-shrink: 0; font-size: 14px; font-weight: bold; padding: 10px 14px; border: 0; border-radius: 24px; color: #fff;
+             background: linear-gradient(#4aa3f0, #2559a8); box-shadow: 0 4px 0 #173b70; cursor: pointer; }
+    button:active { transform: translateY(3px); box-shadow: 0 1px 0 #173b70; }
+    .ball, .spark { position: fixed; z-index: 10; border-radius: 50%; background: #fff; pointer-events: none; box-shadow: 0 0 10px #bfe4ff; }
+    .ball { width: 22px; height: 22px; }
+    .spark { width: 8px; height: 8px; }
+    .cheer { animation: cheer 0.8s; }
+    @keyframes cheer { 30% { transform: translateY(-16px) rotate(-10deg); } 60% { transform: rotate(8deg); } }
   </style>
 </head>
 <body>
-  <h1>⛄ 두근두근 급식실 ⛄</h1>
+  <canvas id="snow"></canvas>
+  <div class="moon"></div>
+  <div class="hill left"></div>
+  <div class="hill right"></div>
+
+  <h1>⛄ 두근두근 눈사람 대회</h1>
   <p id="info">오늘 메뉴를 불러오는 중…</p>
+  <div id="board"></div>
   <div id="menus"></div>
 
   <script>
@@ -80,80 +104,144 @@
     }
 
     let hearts = null;   // 시트에서 읽어 온 메뉴별 하트 수 (아직 못 읽었으면 null)
+    let busy = false;    // 눈덩이를 처리하는 중인지
 
     async function loadHearts(day) {
       const result = await callSheet({ date: day });
       if (result.ok) hearts = result.counts;
     }
 
-    // 하트 수에 따라 눈사람이 자란다
-    function stage(count) {
-      if (count >= 10) return "🏰";
-      if (count >= 6) return "⛄";
-      if (count >= 3) return "☃️";
-      if (count >= 1) return "⚪";
-      return "❄️";
+    const countOf = menu => Number((hearts && hearts[menu]) || 0);
+
+    // 눈사람 성장 단계: [필요한 하트 수, 이름]
+    const LEVELS = [[0, "눈밭"], [1, "몸통 완성"], [3, "머리 완성"], [6, "목도리 장착"], [10, "눈사람 왕"]];
+    const levelOf = count => LEVELS.filter(([need]) => count >= need).length - 1;
+
+    // 단계에 맞는 눈사람 그림(SVG)
+    function snowman(level) {
+      const parts = ['<ellipse cx="40" cy="93" rx="32" ry="6" fill="#b9d8f2"/>'];
+      if (level >= 1) parts.push('<circle cx="40" cy="70" r="23" fill="#fff" stroke="#8ab4da" stroke-width="2"/>');
+      if (level >= 2) parts.push('<circle cx="40" cy="36" r="16" fill="#fff" stroke="#8ab4da" stroke-width="2"/>',
+        '<circle cx="34" cy="33" r="2.5"/><circle cx="46" cy="33" r="2.5"/><path d="M40 38l14 3-14 3z" fill="#ff8a1f"/>');
+      if (level >= 3) parts.push('<path d="M25 47q15 10 30 0l2 7q-17 11-34 0z" fill="#e5484d"/><rect x="47" y="53" width="8" height="18" rx="3" fill="#e5484d"/>');
+      if (level >= 4) parts.push('<path d="M27 23V4l7 8 6-10 6 10 7-8v19z" fill="#ffc928" stroke="#c98f00" stroke-width="2"/>');
+      return `<svg class="snowman" viewBox="0 0 80 100">${parts.join("")}</svg>`;
+    }
+
+    // 눈덩이가 화면 아래에서 날아가 눈사람에 맞고 터진다
+    async function throwBall(from, target) {
+      const a = from.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      const x = b.left + b.width / 2, y = b.top + b.height / 2;
+
+      const ball = document.createElement("div");
+      ball.className = "ball";
+      ball.style.left = x - 11 + "px";
+      ball.style.top = y - 11 + "px";
+      document.body.append(ball);
+      const dx = a.left + a.width / 2 - x, dy = a.top - y;
+      await ball.animate([
+        { transform: `translate(${dx}px, ${dy}px)` },
+        { transform: `translate(${dx / 2}px, ${dy / 2 - 110}px) scale(1.5)` },
+        { transform: "translate(0, 0)" }
+      ], { duration: 550, easing: "ease-in-out" }).finished;
+      ball.remove();
+
+      for (let i = 0; i < 14; i++) {
+        const spark = document.createElement("div");
+        spark.className = "spark";
+        spark.style.left = x + "px";
+        spark.style.top = y + "px";
+        document.body.append(spark);
+        const angle = i / 14 * Math.PI * 2;
+        spark.animate([
+          { transform: "translate(0, 0)", opacity: 1 },
+          { transform: `translate(${Math.cos(angle) * 60}px, ${Math.sin(angle) * 60}px)`, opacity: 0 }
+        ], { duration: 600, easing: "ease-out" }).finished.then(() => spark.remove());
+      }
     }
 
     function draw(day, menus, voted) {
       const box = document.getElementById("menus");
       box.innerHTML = "";
-      const countOf = menu => Number((hearts && hearts[menu]) || 0);
       const max = Math.max(1, ...menus.map(countOf));
+      const total = menus.reduce((sum, menu) => sum + countOf(menu), 0);
+      const leaders = menus.filter(menu => countOf(menu) === max);
+
+      document.getElementById("board").textContent =
+        !hearts ? "❔ 하트 수를 아직 읽지 못했어요" :
+        total === 0 ? "❄️ 첫 눈덩이의 주인공이 되어 주세요!" :
+        `🏆 현재 1위: ${leaders.join(", ")} · 전체 눈덩이 ${total}개`;
 
       for (const menu of menus) {
         const count = countOf(menu);
-        const isTop = count > 0 && count === max;
+        const level = levelOf(count);
+        // 나보다 하트가 많은 메뉴 수로 순위를 정한다 (동점은 같은 순위)
+        const rank = menus.filter(other => countOf(other) > count).length;
+        const medal = count > 0 && rank < 3 ? ["🥇", "🥈", "🥉"][rank] + " " : "";
+        const next = LEVELS[level + 1];
 
         const card = document.createElement("div");
-        card.className = isTop ? "card top" : "card";
-
-        const snowman = document.createElement("div");
-        snowman.className = menu === voted ? "snowman jump" : "snowman";
-        snowman.textContent = stage(count);
-
-        const middle = document.createElement("div");
-        middle.className = "middle";
-        const name = document.createElement("div");
-        name.textContent = (isTop ? "👑 " : "") + menu;
-        const bar = document.createElement("div");
-        bar.className = "bar";
-        const fill = document.createElement("div");
-        fill.className = "fill";
-        fill.style.width = (count / max * 100) + "%";
-        bar.append(fill);
-        middle.append(name, bar);
+        card.className = count > 0 && rank === 0 ? "card top" : "card";
+        card.innerHTML = snowman(level) +
+          '<div class="middle"><div class="name"></div><div class="level"></div><div class="bar"><div class="fill"></div></div></div>';
+        card.querySelector(".name").textContent = medal + menu;
+        card.querySelector(".level").textContent =
+          LEVELS[level][1] + (hearts && next ? ` · 다음 단계까지 ${next[0] - count}개` : "");
+        card.querySelector(".fill").style.width = count / max * 100 + "%";
+        if (menu === voted) card.querySelector("svg").classList.add("cheer");
 
         const button = document.createElement("button");
-        button.textContent = `눈덩이 던지기 ${hearts ? count : "?"}`;
+        button.textContent = `❤️ ${hearts ? count : "?"} 던지기`;
         button.onclick = async () => {
-          const result = await callSheet({ date: day, menu: menu });
-          if (!result.ok) return;
-          await loadHearts(day);
-          draw(day, menus, menu);
+          if (busy) return;
+          busy = true;
+          const result = await callSheet({ date: day, menu: menu });   // 저장에 성공해야 눈덩이를 던진다
+          if (result.ok) {
+            await throwBall(button, card.querySelector("svg"));
+            await loadHearts(day);
+            draw(day, menus, menu);
+          }
+          busy = false;
         };
-
-        card.append(snowman, middle, button);
+        card.append(button);
         box.append(card);
       }
     }
 
-    // 눈 내리기
-    for (let i = 0; i < 40; i++) {
-      const flake = document.createElement("span");
-      flake.className = "flake";
-      flake.textContent = "❄";
-      flake.style.left = Math.random() * 90 + "vw";
-      flake.style.fontSize = 8 + Math.random() * 14 + "px";
-      flake.style.animationDuration = 6 + Math.random() * 8 + "s";
-      flake.style.animationDelay = -Math.random() * 14 + "s";
-      document.body.append(flake);
+    // 배경: 반짝이는 별과 바람에 흩날리는 눈
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
+    resize();
+    addEventListener("resize", resize);
+
+    const stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random() * 0.6 }));
+    const flakes = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 3 }));
+
+    function animate(time) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#fff";
+      stars.forEach((star, i) => {
+        ctx.globalAlpha = 0.3 + 0.3 * Math.sin(time / 600 + i);
+        ctx.fillRect(star.x * canvas.width, star.y * canvas.height, 2, 2);
+      });
+      ctx.globalAlpha = 0.85;
+      for (const flake of flakes) {
+        flake.y = (flake.y + flake.r * 0.0005) % 1;
+        flake.x = (flake.x + Math.sin(time / 2000 + flake.r) * 0.0004 + 1) % 1;
+        ctx.beginPath();
+        ctx.arc(flake.x * canvas.width, flake.y * canvas.height, flake.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      requestAnimationFrame(animate);
     }
+    requestAnimationFrame(animate);
 
     getMeal().then(async meal => {
       const info = document.getElementById("info");
       if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
-      info.textContent = label(meal.day) + " 눈덩이를 던져 눈사람을 키워 주세요!";
+      info.textContent = label(meal.day) + " 좋아하는 메뉴의 눈사람을 키워 주세요!";
       await loadHearts(meal.day);
       draw(meal.day, meal.menus);
     }).catch(() => { document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요."; });
