@@ -3,26 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>두근두근 급식실 · 눈사람 대회</title>
+  <title>두근두근 급식실 · 겨울 왕국</title>
   <style>
     * { box-sizing: border-box; }
     html { min-height: 100%; background: linear-gradient(#050b24, #173a6b 60%, #4d7fb0) fixed; }
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 140px; color: #fff; }
-    canvas { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
-    .moon { position: fixed; top: 30px; right: 8vw; width: 70px; height: 70px; border-radius: 50%; z-index: -1;
-            background: #fff6cf; box-shadow: 0 0 40px 12px rgba(255,240,180,0.45); }
-    .hill { position: fixed; bottom: -130px; width: 90vw; height: 230px; border-radius: 50%; z-index: -1; background: #dcecfb; }
-    .hill.left { left: -25vw; }
-    .hill.right { right: -25vw; background: #f4faff; }
-    h1 { text-align: center; margin-bottom: 4px; font-size: 28px; text-shadow: 0 0 16px #8fd0ff; }
-    #info { text-align: center; color: #cfe6ff; }
-    .tools { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
-    #board { text-align: center; padding: 14px; border-radius: 18px; background: rgba(255,255,255,0.15); font-weight: bold; }
+    html.day { background: linear-gradient(#3f8fd8, #9fd0f5 60%, #e8f6ff) fixed; }
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 24px 16px 100px; color: #fff; }
+    #snow { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+    h1, #info { text-align: center; text-shadow: 0 1px 6px #06204a; }
+    .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 16px; }
+    .btn { font-size: 14px; font-weight: bold; padding: 10px 14px; border: 0; border-radius: 24px; color: #fff;
+           background: linear-gradient(#4aa3f0, #2559a8); box-shadow: 0 4px 0 #173b70; cursor: pointer; }
+    .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #173b70; }
+    #board { text-align: center; padding: 14px; border-radius: 18px; background: rgba(0,30,80,0.45); font-weight: bold; }
     #board:empty { display: none; }
     .card { display: flex; align-items: center; gap: 12px; margin: 14px 0; padding: 12px 14px; border-radius: 20px;
             color: #17324f; background: linear-gradient(135deg, #fff, #dcefff); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
     .card.top { background: linear-gradient(135deg, #fffbe6, #ffe9a3); box-shadow: 0 0 22px #ffd54a; }
-    .card.pick { outline: 5px solid #ff5d8f; transform: scale(1.03); }
+    .card.pick { outline: 5px solid #ff5d8f; }
     .snowman { width: 80px; height: 100px; flex-shrink: 0; }
     .look { padding: 0; border: 0; background: none; cursor: pointer; }
     .middle { flex: 1; min-width: 0; }
@@ -30,47 +28,45 @@
     .level { font-size: 12px; color: #52789c; margin: 4px 0; }
     .bar { height: 10px; border-radius: 5px; background: #c6dcf0; overflow: hidden; }
     .fill { height: 100%; background: linear-gradient(90deg, #8fe3ff, #3b6fd6); }
-    .btn { flex-shrink: 0; font-size: 14px; font-weight: bold; padding: 10px 14px; border: 0; border-radius: 24px; color: #fff;
-           background: linear-gradient(#4aa3f0, #2559a8); box-shadow: 0 4px 0 #173b70; cursor: pointer; }
-    .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #173b70; }
-    dialog { width: min(360px, 92vw); border: 0; border-radius: 24px; text-align: center; color: #17324f; background: #eef7ff; }
+    dialog { width: min(380px, 94vw); border: 0; border-radius: 24px; text-align: center; color: #17324f; background: #eef7ff; }
     dialog::backdrop { background: rgba(0,10,30,0.7); }
-    #preview .snowman { width: 180px; height: 225px; }
-    #items { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 14px; }
-    #items button { padding: 6px 10px; border-radius: 14px; border: 2px solid #9cc3e6; background: #fff; cursor: pointer; }
-    #items button.on { background: #2f6fb5; color: #fff; }
-    #items button:disabled { opacity: 0.45; cursor: default; }
-    #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: 90vw;
+    #content .snowman { width: 180px; height: 225px; }
+    .choices { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+    .items { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 0; }
+    .item { padding: 6px 10px; border-radius: 14px; border: 2px solid #9cc3e6; background: #fff; cursor: pointer; }
+    .item.on { background: #2f6fb5; color: #fff; }
+    .item:disabled { opacity: 0.45; cursor: default; }
+    .area { position: relative; height: 260px; border-radius: 16px; overflow: hidden; background: #17324f; }
+    .target { position: absolute; font-size: 34px; border: 0; background: none; color: #fff; cursor: pointer; }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; width: max-content; max-width: 90vw;
              padding: 12px 20px; border-radius: 24px; background: #ffd54a; color: #3a2b00; font-weight: bold; }
     #toast:empty { display: none; }
-    .ball, .spark { position: fixed; z-index: 10; border-radius: 50%; background: #fff; pointer-events: none; box-shadow: 0 0 10px #bfe4ff; }
-    .ball { width: 22px; height: 22px; }
-    .spark { width: 8px; height: 8px; }
+    .ball { position: fixed; z-index: 10; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px #8fd0ff; pointer-events: none; }
     .cheer { animation: cheer 0.8s; }
     @keyframes cheer { 30% { transform: translateY(-16px) rotate(-10deg); } 60% { transform: rotate(8deg); } }
   </style>
 </head>
 <body>
   <canvas id="snow"></canvas>
-  <div class="moon"></div>
-  <div class="hill left"></div>
-  <div class="hill right"></div>
-
-  <h1>⛄ 두근두근 눈사람 대회</h1>
+  <h1>⛄ 두근두근 겨울 왕국</h1>
   <p id="info">오늘 메뉴를 불러오는 중…</p>
   <div class="tools">
-    <button class="btn" id="pickButton">🎲 메뉴 뽑기</button>
+    <button class="btn" id="cupButton">🏟️ 월드컵</button>
+    <button class="btn" id="pickButton">🎲 뽑기</button>
+    <button class="btn" id="gameButton">❄️ 게임</button>
+    <button class="btn" id="quizButton">🧠 퀴즈</button>
+    <button class="btn" id="badgeButton">🏅 배지</button>
+    <button class="btn" id="musicButton">🎵 캐럴</button>
     <button class="btn" id="stormButton">🌨️ 눈보라</button>
+    <button class="btn" id="themeButton">☀️ 낮/밤</button>
   </div>
   <div id="board"></div>
   <div id="menus"></div>
 
-  <dialog id="room">
-    <h3 id="roomTitle"></h3>
-    <div id="preview"></div>
-    <p>장식을 눌러 입히거나 벗겨 보세요</p>
-    <div id="items"></div>
-    <form method="dialog"><button class="btn">완료</button></form>
+  <dialog id="modal">
+    <h3 id="title"></h3>
+    <div id="content"></div>
+    <form method="dialog"><button class="btn">닫기</button></form>
   </dialog>
   <div id="toast"></div>
 
@@ -126,7 +122,58 @@
       return day === ymd(new Date()) ? `오늘(${date}) 점심입니다.` : `오늘은 급식이 없어 최근 급식(${date})을 보여 줍니다.`;
     }
 
-    // 12단계: need = 필요한 하트 수, layer = 그리는 순서(작을수록 뒤), art = 그림
+    const $ = id => document.getElementById(id);
+
+    // 새 요소를 만들어 parent에 붙인다
+    function make(tag, parent, text = "", className = "") {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      element.className = className;
+      parent.append(element);
+      return element;
+    }
+
+    // 브라우저 저장
+    function load(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; }
+    }
+    function save(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    }
+
+    function toast(message) {
+      const box = $("toast");
+      (document.querySelector("dialog[open]") || document.body).append(box);
+      box.textContent = message;
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => box.textContent = "", 2500);
+    }
+
+    function openModal(title) {
+      $("title").textContent = title;
+      $("content").innerHTML = "";
+      if (!$("modal").open) $("modal").showModal();
+      return $("content");
+    }
+
+    // ── 배지 ──
+    const BADGES = {
+      vote: "❤️ 첫 눈덩이", cup: "🏟️ 월드컵 심사위원", game: "❄️ 눈송이 사냥꾼(10점)",
+      quiz: "🧠 겨울 박사(만점)", dress: "🎨 스타일리스트", photo: "📸 눈사람 사진가"
+    };
+    let badges = load("winterBadges", []);
+    function award(id) {
+      if (badges.includes(id)) return;
+      badges.push(id);
+      save("winterBadges", badges);
+      toast(`🏅 배지 획득: ${BADGES[id]}`);
+    }
+    $("badgeButton").onclick = () => {
+      const box = openModal(`🏅 배지 ${badges.length}/${Object.keys(BADGES).length}`);
+      for (const [id, name] of Object.entries(BADGES)) make("p", box, badges.includes(id) ? name : `🔒 ${name}`);
+    };
+
+    // ── 눈사람 12단계 ──
     const LEVELS = [
       { name: "눈밭", need: 0, layer: 0, art: '<ellipse cx="40" cy="93" rx="32" ry="6" fill="#b9d8f2"/>' },
       { name: "몸통", need: 1, layer: 3, art: '<circle cx="40" cy="70" r="23" fill="#fff" stroke="#8ab4da" stroke-width="2"/>' },
@@ -144,105 +191,102 @@
     const levelOf = count => LEVELS.filter(level => count >= level.need).length - 1;
 
     let hearts = null;   // 시트에서 읽어 온 메뉴별 하트 수 (아직 못 읽었으면 null)
+    let meal = null;
     let busy = false;
     let storm = false;
-
-    // 벗겨 둔 장식 목록 (이 브라우저에만 저장)
-    let hidden = {};
-    try { hidden = JSON.parse(localStorage.getItem("snowmanHidden")) || {}; } catch (e) {}
+    let hidden = load("snowmanHidden", {});   // 벗겨 둔 장식
 
     const countOf = menu => Number((hearts && hearts[menu]) || 0);
-    const isHidden = (menu, i) => (hidden[menu] || []).includes(i);
 
-    async function loadHearts(day) {
-      const result = await callSheet({ date: day });
+    async function loadHearts() {
+      const result = await callSheet({ date: meal.day });
       if (result.ok) hearts = result.counts;
     }
 
     function snowman(menu) {
-      const art = LEVELS.slice(0, levelOf(countOf(menu)) + 1)
-        .filter(level => !isHidden(menu, LEVELS.indexOf(level)))
+      const off = hidden[menu] || [];
+      const art = LEVELS.filter((level, i) => countOf(menu) >= level.need && !off.includes(i))
         .sort((a, b) => a.layer - b.layer)
         .map(level => level.art).join("");
       return `<svg class="snowman" viewBox="0 0 80 100">${art}</svg>`;
     }
 
-    // 꾸미기 방
-    function openRoom(menu, redraw) {
-      const room = document.getElementById("room");
-      const items = document.getElementById("items");
-      document.getElementById("roomTitle").textContent = `🎨 ${menu} 눈사람`;
-      document.getElementById("preview").innerHTML = snowman(menu);
-      items.innerHTML = "";
+    // 눈사람을 PNG 그림 파일로 저장
+    function photo(menu) {
+      const svg = snowman(menu).replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="400" ');
+      const image = new Image();
+      image.onload = () => {
+        const paper = document.createElement("canvas");
+        paper.width = 320;
+        paper.height = 450;
+        const pen = paper.getContext("2d");
+        pen.fillStyle = "#173a6b";
+        pen.fillRect(0, 0, 320, 450);
+        pen.drawImage(image, 0, 0);
+        pen.fillStyle = "#fff";
+        pen.font = "bold 20px system-ui";
+        pen.textAlign = "center";
+        pen.fillText(menu, 160, 430, 300);
+        const link = document.createElement("a");
+        link.href = paper.toDataURL("image/png");
+        link.download = "snowman.png";
+        link.click();
+        award("photo");
+      };
+      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    }
+
+    // ── 꾸미기 방 ──
+    function openRoom(menu) {
+      const box = openModal(`🎨 ${menu} 눈사람`);
+      make("div", box).innerHTML = snowman(menu);
+      const items = make("div", box, "", "items");
       LEVELS.forEach((level, i) => {
-        if (i < 3) return;   // 눈밭, 몸통, 머리는 벗길 수 없다
-        const button = document.createElement("button");
+        if (i < 3) return;
         const locked = countOf(menu) < level.need;
-        button.textContent = locked ? `🔒 ${level.name} (${level.need})` : level.name;
+        const on = !locked && !(hidden[menu] || []).includes(i);
+        const button = make("button", items, locked ? `🔒 ${level.name} (${level.need})` : level.name, on ? "item on" : "item");
         button.disabled = locked;
-        if (!locked && !isHidden(menu, i)) button.className = "on";
         button.onclick = () => {
           const list = hidden[menu] || [];
           hidden[menu] = list.includes(i) ? list.filter(n => n !== i) : [...list, i];
-          try { localStorage.setItem("snowmanHidden", JSON.stringify(hidden)); } catch (e) {}
-          openRoom(menu, redraw);
-          redraw();
+          save("snowmanHidden", hidden);
+          openRoom(menu);
+          draw();
+          award("dress");
         };
-        items.append(button);
       });
-      if (!room.open) room.showModal();
+      make("button", box, "📸 사진으로 저장", "btn").onclick = () => photo(menu);
+      make("p", box);
     }
 
-    function toast(message) {
-      const box = document.getElementById("toast");
-      box.textContent = message;
-      clearTimeout(toast.timer);
-      toast.timer = setTimeout(() => box.textContent = "", 3000);
-    }
-
-    // 눈덩이가 날아가 눈사람에 맞고 터진다
+    // ── 투표 화면 ──
     async function throwBall(from, target) {
       const a = from.getBoundingClientRect();
       const b = target.getBoundingClientRect();
-      const x = b.left + b.width / 2, y = b.top + b.height / 2;
-      const ball = document.createElement("div");
-      ball.className = "ball";
-      ball.style.left = x - 11 + "px";
-      ball.style.top = y - 11 + "px";
-      document.body.append(ball);
-      const dx = a.left + a.width / 2 - x, dy = a.top - y;
+      const x = b.left + b.width / 2 - 11, y = b.top + b.height / 2 - 11;
+      const ball = make("div", document.body, "", "ball");
+      ball.style.left = x + "px";
+      ball.style.top = y + "px";
+      const dx = a.left - x, dy = a.top - y;
       await ball.animate([
         { transform: `translate(${dx}px, ${dy}px)` },
         { transform: `translate(${dx / 2}px, ${dy / 2 - 110}px) scale(1.5)` },
         { transform: "translate(0, 0)" }
       ], { duration: 550, easing: "ease-in-out" }).finished;
+      await ball.animate([{ transform: "scale(1)" }, { transform: "scale(4)", opacity: 0 }], 250).finished;
       ball.remove();
-
-      for (let i = 0; i < 14; i++) {
-        const spark = document.createElement("div");
-        spark.className = "spark";
-        spark.style.left = x + "px";
-        spark.style.top = y + "px";
-        document.body.append(spark);
-        const angle = i / 14 * Math.PI * 2;
-        spark.animate([
-          { transform: "translate(0, 0)", opacity: 1 },
-          { transform: `translate(${Math.cos(angle) * 60}px, ${Math.sin(angle) * 60}px)`, opacity: 0 }
-        ], { duration: 600, easing: "ease-out" }).finished.then(() => spark.remove());
-      }
     }
 
-    function draw(day, menus, voted) {
-      const box = document.getElementById("menus");
-      box.innerHTML = "";
+    function draw(voted) {
+      const { menus } = meal;
+      $("menus").innerHTML = "";
       const max = Math.max(1, ...menus.map(countOf));
       const total = menus.reduce((sum, menu) => sum + countOf(menu), 0);
-      const leaders = menus.filter(menu => countOf(menu) === max);
-
-      document.getElementById("board").textContent =
+      $("board").textContent =
         !hearts ? "❔ 하트 수를 아직 읽지 못했어요" :
         total === 0 ? "❄️ 첫 눈덩이의 주인공이 되어 주세요!" :
-        `🏆 현재 1위: ${leaders.join(", ")} · 전체 눈덩이 ${total}개`;
+        `🏆 현재 1위: ${menus.filter(menu => countOf(menu) === max).join(", ")} · 전체 눈덩이 ${total}개`;
 
       for (const menu of menus) {
         const count = countOf(menu);
@@ -251,41 +295,116 @@
         const medal = count > 0 && rank < 3 ? ["🥇", "🥈", "🥉"][rank] + " " : "";
         const next = LEVELS[level + 1];
 
-        const card = document.createElement("div");
-        card.className = count > 0 && rank === 0 ? "card top" : "card";
-        card.innerHTML = `<button class="look" title="꾸미기">${snowman(menu)}</button>` +
-          '<div class="middle"><div class="name"></div><div class="level"></div><div class="bar"><div class="fill"></div></div></div>';
-        card.querySelector(".name").textContent = medal + menu;
-        card.querySelector(".level").textContent = `${level + 1}/12단계 ${LEVELS[level].name}` +
-          (hearts && next ? ` · 다음까지 ${next.need - count}개` : "");
-        card.querySelector(".fill").style.width = count / max * 100 + "%";
-        if (menu === voted) card.querySelector("svg").classList.add("cheer");
-        card.querySelector(".look").onclick = () => openRoom(menu, () => draw(day, menus));
+        const card = make("div", $("menus"), "", count > 0 && rank === 0 ? "card top" : "card");
+        const look = make("button", card, "", "look");
+        look.innerHTML = snowman(menu);
+        look.title = "꾸미기";
+        look.onclick = () => openRoom(menu);
+        if (menu === voted) look.firstChild.classList.add("cheer");
 
-        const button = document.createElement("button");
-        button.className = "btn";
-        button.textContent = `❤️ ${hearts ? count : "?"}`;
+        const middle = make("div", card, "", "middle");
+        make("div", middle, medal + menu, "name");
+        make("div", middle, `${level + 1}/12단계 ${LEVELS[level].name}` + (hearts && next ? ` · 다음까지 ${next.need - count}개` : ""), "level");
+        make("div", make("div", middle, "", "bar"), "", "fill").style.width = count / max * 100 + "%";
+
+        const button = make("button", card, `❤️ ${hearts ? count : "?"}`, "btn");
         button.onclick = async () => {
           if (busy) return;
           busy = true;
           const known = hearts !== null;
-          const result = await callSheet({ date: day, menu: menu });
+          const result = await callSheet({ date: meal.day, menu: menu });
           if (result.ok) {
-            await throwBall(button, card.querySelector("svg"));
-            await loadHearts(day);
-            draw(day, menus, menu);
+            await throwBall(button, look);
+            await loadHearts();
+            draw(menu);
+            award("vote");
             const newLevel = levelOf(countOf(menu));
             if (known && newLevel > level) toast(`🎉 ${menu}: ${LEVELS[newLevel].name} 획득!`);
           }
           busy = false;
         };
-        card.append(button);
-        box.append(card);
       }
     }
 
-    // 메뉴 뽑기: 카드를 차례로 비추다가 하나에서 멈춘다
-    async function pickMenu(menus) {
+    // ── 메뉴 월드컵 (시트에는 저장하지 않는다) ──
+    function worldCup(players, winners = []) {
+      if (players.length === 0 && winners.length === 1) {
+        const box = openModal("👑 나의 우승 메뉴");
+        make("h2", box, winners[0]);
+        award("cup");
+        return;
+      }
+      if (players.length === 0) return worldCup(winners);
+      if (players.length === 1) return worldCup([], [...winners, players[0]]);   // 부전승
+      const box = openModal("🏟️ 더 먹고 싶은 메뉴는?");
+      const choices = make("div", box, "", "choices");
+      for (const menu of players.slice(0, 2)) {
+        make("button", choices, menu, "btn").onclick = () => worldCup(players.slice(2), [...winners, menu]);
+      }
+    }
+    const shuffle = list => list.map(value => [Math.random(), value]).sort((a, b) => a[0] - b[0]).map(pair => pair[1]);
+
+    // ── 눈송이 잡기 ──
+    function game() {
+      const box = openModal("❄️ 눈송이 잡기");
+      const status = make("p", box);
+      const area = make("div", box, "", "area");
+      const target = make("button", area, "❄", "target");
+      let score = 0, left = 15;
+      const move = () => {
+        target.style.left = Math.random() * 82 + "%";
+        target.style.top = Math.random() * 80 + "%";
+      };
+      const show = () => status.textContent = `남은 시간 ${left}초 · 점수 ${score} · 최고 ${load("snowBest", 0)}`;
+      target.onclick = () => { score++; move(); show(); };
+      move();
+      show();
+      const timer = setInterval(() => {
+        if (!$("modal").open || !area.isConnected) return clearInterval(timer);
+        left--;
+        move();
+        show();
+        if (left > 0) return;
+        clearInterval(timer);
+        target.remove();
+        save("snowBest", Math.max(score, load("snowBest", 0)));
+        show();
+        make("button", box, "다시 하기", "btn").onclick = game;
+        if (score >= 10) award("game");
+      }, 1000);
+    }
+
+    // ── 퀴즈: [문제, 보기, 정답 번호, 해설] ──
+    const QUIZ = [
+      ["눈 결정은 보통 몇 각형 모양일까요?", ["오각형", "육각형", "팔각형"], 1, "물 분자가 얼 때 육각형 구조로 배열돼요."],
+      ["1기압에서 순수한 물의 어는점은?", ["0℃", "4℃", "-10℃"], 0, "4℃는 물의 밀도가 가장 큰 온도예요."],
+      ["SVG의 circle에서 r은 무엇일까요?", ["회전", "빨간색", "반지름"], 2, "cx, cy는 중심 좌표, r은 반지름이에요."],
+      ["await를 쓰는 함수 앞에 붙이는 말은?", ["async", "const", "return"], 0, "이 코드처럼 일반 함수에서는 async가 필요해요."],
+      ["새로고침해도 남는 저장 방법은?", ["일반 변수", "localStorage", "CSS"], 1, "변수는 새로고침하면 사라져요."]
+    ];
+    function quiz(number = 0, score = 0) {
+      if (number === QUIZ.length) {
+        const box = openModal(`🧠 결과: ${score}/${QUIZ.length}`);
+        make("button", box, "다시 풀기", "btn").onclick = () => quiz();
+        make("p", box);
+        if (score === QUIZ.length) award("quiz");
+        return;
+      }
+      const [question, options, answer, why] = QUIZ[number];
+      const box = openModal(`문제 ${number + 1}`);
+      make("p", box, question);
+      const choices = make("div", box, "", "choices");
+      options.forEach((option, i) => {
+        make("button", choices, option, "btn").onclick = () => {
+          choices.innerHTML = "";
+          make("p", choices, (i === answer ? "⭕ 정답! " : `❌ 정답은 "${options[answer]}". `) + why);
+          make("button", choices, "다음", "btn").onclick = () => quiz(number + 1, score + (i === answer ? 1 : 0));
+        };
+      });
+    }
+
+    // ── 메뉴 뽑기 ──
+    async function pickMenu() {
       if (busy) return;
       busy = true;
       const cards = [...document.querySelectorAll(".card")];
@@ -294,33 +413,58 @@
         cards.forEach((card, n) => card.classList.toggle("pick", n === i % cards.length));
         await new Promise(done => setTimeout(done, 60 + i * 5));
       }
-      toast(`🎲 오늘은 "${menus[winner]}"부터 먹어 보세요!`);
+      toast(`🎲 "${meal.menus[winner]}"부터 먹어 보세요!`);
       busy = false;
     }
 
-    document.getElementById("stormButton").onclick = event => {
-      storm = !storm;
-      event.target.textContent = storm ? "🌙 고요한 밤" : "🌨️ 눈보라";
+    // ── 캐럴 (징글벨) ──
+    let audio = null, musicTimer = null;
+    $("musicButton").onclick = () => {
+      if (audio) {
+        clearTimeout(musicTimer);
+        audio.close();
+        audio = null;
+        $("musicButton").textContent = "🎵 캐럴";
+        return;
+      }
+      audio = new AudioContext();
+      $("musicButton").textContent = "🔇 끄기";
+      const E = 659, G = 784, C = 523, D = 587;
+      const song = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,0.5],[E,4]];
+      const play = () => {
+        let time = audio.currentTime;
+        for (const [pitch, beat] of song) {
+          const tone = audio.createOscillator();
+          const volume = audio.createGain();
+          tone.frequency.value = pitch;
+          volume.gain.setValueAtTime(0.1, time);
+          volume.gain.exponentialRampToValueAtTime(0.001, time + beat * 0.25);
+          tone.connect(volume).connect(audio.destination);
+          tone.start(time);
+          tone.stop(time + beat * 0.25);
+          time += beat * 0.25;
+        }
+        musicTimer = setTimeout(play, (time - audio.currentTime) * 1000 + 500);
+      };
+      play();
     };
 
-    // 배경: 별과 눈
-    const canvas = document.getElementById("snow");
+    // ── 버튼 연결 ──
+    $("gameButton").onclick = game;
+    $("quizButton").onclick = () => quiz();
+    $("themeButton").onclick = () => document.documentElement.classList.toggle("day");
+    $("stormButton").onclick = () => storm = !storm;
+
+    // ── 눈 내리는 배경 ──
+    const canvas = $("snow");
     const ctx = canvas.getContext("2d");
     const resize = () => { canvas.width = innerWidth; canvas.height = innerHeight; };
     resize();
     addEventListener("resize", resize);
-
-    const stars = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random() * 0.6 }));
     const flakes = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 3 }));
-
     function animate(time) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "#fff";
-      stars.forEach((star, i) => {
-        ctx.globalAlpha = 0.3 + 0.3 * Math.sin(time / 600 + i);
-        ctx.fillRect(star.x * canvas.width, star.y * canvas.height, 2, 2);
-      });
-      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
       for (const flake of flakes) {
         flake.y = (flake.y + flake.r * (storm ? 0.0025 : 0.0005)) % 1;
         flake.x = (flake.x + (storm ? 0.006 : Math.sin(time / 2000 + flake.r) * 0.0004) + 1) % 1;
@@ -332,14 +476,16 @@
     }
     requestAnimationFrame(animate);
 
-    getMeal().then(async meal => {
-      const info = document.getElementById("info");
-      if (!meal) { info.textContent = "급식을 찾지 못했습니다."; return; }
-      info.textContent = label(meal.day) + " 눈사람을 누르면 꾸밀 수 있어요!";
-      await loadHearts(meal.day);
-      draw(meal.day, meal.menus);
-      document.getElementById("pickButton").onclick = () => pickMenu(meal.menus);
-    }).catch(() => { document.getElementById("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요."; });
+    // ── 시작 ──
+    getMeal().then(async found => {
+      if (!found) { $("info").textContent = "급식을 찾지 못했습니다."; return; }
+      meal = found;
+      $("info").textContent = label(meal.day) + " 눈사람을 누르면 꾸밀 수 있어요!";
+      await loadHearts();
+      draw();
+      $("pickButton").onclick = pickMenu;
+      $("cupButton").onclick = () => worldCup(shuffle(meal.menus));
+    }).catch(() => { $("info").textContent = "나이스에 연결하지 못했습니다. 잠시 뒤 새로고침하세요."; });
   </script>
 </body>
 </html>
